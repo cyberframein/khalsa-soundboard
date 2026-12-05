@@ -42,6 +42,9 @@ main { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap
 header { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -0.02em; margin: 0; }
 h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; margin: 0; }
+.title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.env { font-size: .75rem; font-weight: 800; letter-spacing: .1em; padding: 4px 9px; border-radius: 6px; color: #fff; background: #1f7a4a; }
+.env[data-env="DEV"] { background: #b45309; }
 .role { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: var(--navy-soft); color: var(--navy); }
 .role[data-role="presenter"] { background: var(--kesri-soft); color: var(--kesri); }
 .lede, .note { margin: 0; color: var(--muted); }
@@ -149,7 +152,7 @@ body.is-controller #video-note:empty { display: none; }
 <body>
 <main>
   <header>
-    <h1>Khalsa Soundboard</h1>
+    <div class="title-row"><h1>Khalsa Soundboard</h1><span class="env" data-env="LIVE">LIVE</span></div>
     <span class="role" id="role" hidden></span>
     <p class="lede" id="lede">Press a key on your keyboard, or tap a pad.</p>
   </header>
