@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Layout: one centred column - title, role badge, status line, three key pads (stack on phones). */
+/* Layout: one centred column - title, role badge, status, setup slots (presenter) or video picks (controller), sound pads, stop. Presenter's stage is a full-screen black layer on top. */
 :root {
   --bg: #f4f5fa; --surface: #ffffff; --fg: #151a3d; --muted: #5a6087; --line: #dcdfee;
   --kesri: #d9730a; --kesri-soft: #fdebd5; --navy: #22307a; --navy-soft: #e3e7fb; --ok: #1f7a4a;
@@ -25,10 +25,10 @@
   }
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px;
-  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; display: flex; justify-content: center;
   padding-block: max(32px, env(safe-area-inset-top, 0px)) max(32px, env(safe-area-inset-bottom, 0px));
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -36,61 +36,77 @@ body {
 main { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 22px; }
 header { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -0.02em; margin: 0; }
-.role {
-  font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  padding: 5px 10px; border-radius: 999px; background: var(--navy-soft); color: var(--navy);
-}
-.role[data-role="player"] { background: var(--kesri-soft); color: var(--kesri); }
-.lede { margin: 0; color: var(--muted); }
-.status {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface);
-}
+h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; margin: 0; }
+.role { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: var(--navy-soft); color: var(--navy); }
+.role[data-role="presenter"] { background: var(--kesri-soft); color: var(--kesri); }
+.lede, .note { margin: 0; color: var(--muted); }
+.note.warn { color: var(--kesri); font-weight: 600; }
+
+.status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
 .status[data-state="ok"] .dot { background: var(--ok); }
 .status[data-state="warn"] .dot { background: var(--kesri); }
 .status-text { flex: 1 1 220px; min-width: 0; }
-.enable {
-  font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px; cursor: pointer;
-  border: 1.5px solid var(--kesri); background: var(--kesri); color: #fff;
-}
-.enable:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.primary { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 8px; cursor: pointer; border: 1.5px solid var(--kesri); background: var(--kesri); color: #fff; }
+.primary:focus-visible, .ghost:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.ghost { font: inherit; font-size: .85rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); }
+
+.card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); }
+.card.dragging { border-color: var(--kesri); background: var(--kesri-soft); }
+.slots { display: flex; flex-direction: column; gap: 8px; }
+.slot { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px dashed var(--line); border-radius: 10px; }
+.slot.filled { border-style: solid; }
+.slot.dragging { border-color: var(--kesri); background: var(--kesri-soft); }
+.slot-label { font-weight: 700; width: 64px; flex: none; }
+.slot-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.slot.filled .slot-name { color: var(--fg); }
+.slot-actions { display: flex; gap: 6px; flex: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+.vgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 480px) { .vgrid { grid-template-columns: 1fr; } }
+.vbtn { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.vbtn:hover:not(:disabled) { border-color: var(--navy); }
+.vbtn:disabled { opacity: .5; cursor: not-allowed; }
+.vbtn.is-playing { border-color: var(--navy); background: var(--navy-soft); }
+.vbtn:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.vkey { font-family: var(--font-display); font-weight: 700; width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 1.5px solid var(--navy); border-bottom-width: 3px; color: var(--navy); }
+.vname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now { font-weight: 600; }
+
 .pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 560px) { .pads { grid-template-columns: 1fr; } }
-.pad {
-  --tone: var(--kesri); --tone-soft: var(--kesri-soft);
-  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
-  padding: 20px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface);
-  color: var(--fg); font: inherit; text-align: left; cursor: pointer;
-  transition: border-color .15s, transform .08s, background-color .15s;
-}
+.pad { --tone: var(--kesri); --tone-soft: var(--kesri-soft); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .08s, background-color .15s; }
 .pad[data-tone="navy"] { --tone: var(--navy); --tone-soft: var(--navy-soft); }
 .pad:hover { border-color: var(--tone); }
 .pad:active { transform: translateY(1px); }
 .pad:focus-visible { outline: 3px solid var(--tone); outline-offset: 3px; }
 .pad.is-playing { border-color: var(--tone); background: var(--tone-soft); }
-.key {
-  font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1;
-  width: 56px; height: 56px; display: grid; place-items: center; border-radius: 10px;
-  border: 1.5px solid var(--tone); border-bottom-width: 4px; color: var(--tone); background: var(--surface);
-}
+.key { font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 10px; border: 1.5px solid var(--tone); border-bottom-width: 4px; color: var(--tone); background: var(--surface); }
 .name { font-family: var(--font-display); font-weight: 500; font-size: 1.2rem; }
 .meta { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pad.is-playing .meta { color: var(--tone); font-weight: 600; }
 .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--tone); }
-.stop {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  width: 100%; padding: 16px; border-radius: 14px; cursor: pointer;
-  font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 1.2rem;
-  border: 1.5px solid var(--fg); background: var(--fg); color: var(--bg);
-}
+.stop { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px; border-radius: 14px; cursor: pointer; font: inherit; font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; border: 1.5px solid var(--fg); background: var(--fg); color: var(--bg); }
 .stop:active { transform: translateY(1px); }
 .stop:focus-visible { outline: 3px solid var(--kesri); outline-offset: 3px; }
 .stop-icon { width: 14px; height: 14px; border-radius: 2px; background: currentColor; }
 .hint { margin: 0; color: var(--muted); font-size: .9rem; }
 kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); color: var(--fg); }
 .error { color: var(--kesri); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .pad { transition: none; } }
+
+/* Presenter stage: what the projector shows. Always black around the picture. */
+.stage { position: fixed; inset: 0; z-index: 50; background: #000; cursor: none; }
+.stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.stage video { visibility: hidden; }
+.stage.is-video video { visibility: visible; }
+.stage.is-video img { visibility: hidden; }
+.stage-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #8a8fae; font-size: 1.1rem; }
+.stage-bar { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; opacity: 0; transition: opacity .2s; }
+.stage.show-bar { cursor: auto; }
+.stage.show-bar .stage-bar { opacity: 1; }
+.stage-bar button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #444; background: rgba(20,20,30,.85); color: #fff; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .pad, .stage-bar { transition: none; } }
 </style>
 </head>
 <body>
@@ -104,8 +120,36 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
   <div class="status" id="status" data-state="idle" hidden>
     <span class="dot" aria-hidden="true"></span>
     <span class="status-text" id="status-text" aria-live="polite">Connecting&hellip;</span>
-    <button type="button" class="enable" id="enable" hidden>Turn on sound</button>
   </div>
+
+  <section class="card" id="setup" hidden aria-labelledby="setup-title">
+    <h2 id="setup-title">Photo and videos for the projector</h2>
+    <p class="note">Pick them from this computer, or drag them onto this box. They play from this computer and are never uploaded.</p>
+    <div class="slots" id="slots">
+      <div class="slot" data-slot="photo"><span class="slot-label">Photo</span><span class="slot-name">Not picked</span><span class="slot-actions"><label class="ghost">Choose<input type="file" id="file-photo" accept="image/*" hidden></label><button type="button" class="ghost" data-remove hidden>Remove</button></span></div>
+      <div class="slot" data-slot="v1"><span class="slot-label">Video 1</span><span class="slot-name">Not picked</span><span class="slot-actions"><label class="ghost">Choose<input type="file" id="file-v1" accept="video/*" hidden></label><button type="button" class="ghost" data-remove hidden>Remove</button></span></div>
+      <div class="slot" data-slot="v2"><span class="slot-label">Video 2</span><span class="slot-name">Not picked</span><span class="slot-actions"><label class="ghost">Choose<input type="file" id="file-v2" accept="video/*" hidden></label><button type="button" class="ghost" data-remove hidden>Remove</button></span></div>
+      <div class="slot" data-slot="v3"><span class="slot-label">Video 3</span><span class="slot-name">Not picked</span><span class="slot-actions"><label class="ghost">Choose<input type="file" id="file-v3" accept="video/*" hidden></label><button type="button" class="ghost" data-remove hidden>Remove</button></span></div>
+      <div class="slot" data-slot="v4"><span class="slot-label">Video 4</span><span class="slot-name">Not picked</span><span class="slot-actions"><label class="ghost">Choose<input type="file" id="file-v4" accept="video/*" hidden></label><button type="button" class="ghost" data-remove hidden>Remove</button></span></div>
+    </div>
+    <p class="note" id="save-note" aria-live="polite"></p>
+    <div class="actions">
+      <button type="button" class="primary" id="start-show">Start show on projector</button>
+      <span class="note">Move this browser window onto the projector screen first. It goes full screen and shows the photo.</span>
+    </div>
+  </section>
+
+  <section class="card" id="videos" hidden aria-labelledby="videos-title">
+    <h2 id="videos-title">Videos</h2>
+    <p class="note now" id="now-showing">On the projector: photo</p>
+    <div class="vgrid">
+      <button type="button" class="vbtn" data-video="1" disabled><span class="vkey" aria-hidden="true">1</span><span class="vname">Not picked yet</span></button>
+      <button type="button" class="vbtn" data-video="2" disabled><span class="vkey" aria-hidden="true">2</span><span class="vname">Not picked yet</span></button>
+      <button type="button" class="vbtn" data-video="3" disabled><span class="vkey" aria-hidden="true">3</span><span class="vname">Not picked yet</span></button>
+      <button type="button" class="vbtn" data-video="4" disabled><span class="vkey" aria-hidden="true">4</span><span class="vname">Not picked yet</span></button>
+    </div>
+    <p class="note" id="video-note" aria-live="polite"></p>
+  </section>
 
   <div class="pads">
     <button class="pad" id="pad-s" data-pad="s" data-tone="kesri" aria-keyshortcuts="S">
@@ -122,12 +166,20 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
     </button>
   </div>
 
-  <button type="button" class="stop" id="stop">
-    <span class="stop-icon" aria-hidden="true"></span>Stop
-  </button>
+  <button type="button" class="stop" id="stop"><span class="stop-icon" aria-hidden="true"></span><span id="stop-label">Stop</span></button>
 
   <p class="hint" id="hint">Press <kbd>Esc</kbd> or <kbd>Space</kbd> to stop.</p>
 </main>
+
+<div class="stage" id="stage" hidden>
+  <div class="stage-empty" id="stage-empty">No photo picked</div>
+  <img id="stage-photo" alt="" hidden>
+  <video id="stage-video" playsinline preload="auto"></video>
+  <div class="stage-bar">
+    <button type="button" id="stage-full">Full screen</button>
+    <button type="button" id="stage-exit">Back to setup</button>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -136,27 +188,29 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
   var SEQUENCES = { s: ["s"], h: ["h"], b: ["s", "h"] };
   var NAMES = { s: "She", h: "He" };
   var PAD_KEYS = ["s", "h", "b"];
+  var VIDEO_KEYS = ["v1", "v2", "v3", "v4"];
+  var SLOT_KEYS = ["photo"].concat(VIDEO_KEYS);
   var STOP_HINT = 'Press <kbd>Esc</kbd> or <kbd>Space</kbd> to stop.';
   var MY_ID = Math.random().toString(36).slice(2, 10);
 
-  var hint = document.getElementById("hint");
-  var statusBox = document.getElementById("status");
-  var statusText = document.getElementById("status-text");
-  var enableBtn = document.getElementById("enable");
-  var roleBadge = document.getElementById("role");
-  var lede = document.getElementById("lede");
+  function $(id) { return document.getElementById(id); }
+  var hint = $("hint"), statusBox = $("status"), statusText = $("status-text");
+  var stage = $("stage"), stagePhoto = $("stage-photo"), stageVideo = $("stage-video"), stageEmpty = $("stage-empty");
 
   var pads = {};
   document.querySelectorAll(".pad").forEach(function (el) {
     pads[el.dataset.pad] = { el: el, meta: el.querySelector("[data-meta]"), bar: el.querySelector("[data-bar]") };
   });
 
-  /* ---------- role from the link: #remote=CODE or #play=CODE ---------- */
+  /* ---------- role from the link ---------- */
   function readRole() {
-    var m = /^#(remote|play)=([a-z0-9]{12,40})$/.exec(location.hash || "");
-    return m ? { role: m[1], topic: "khalsa-sb-" + m[2] } : { role: "local", topic: null };
+    var m = /^#(controller|remote|presenter|play)=([a-z0-9]{12,40})$/.exec(location.hash || "");
+    if (!m) return { role: "presenter", topic: null };
+    var role = (m[1] === "controller" || m[1] === "remote") ? "controller" : "presenter";
+    return { role: role, topic: "khalsa-sb-" + m[2] };
   }
   var link = readRole();
+  var isPresenter = link.role === "presenter";
 
   /* ---------- sound engine ---------- */
   function toArrayBuffer(b64) {
@@ -192,12 +246,10 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
     pads.b.meta.textContent = "She, then He";
   }
   function showError(msg) { hint.innerHTML = '<span class="error"></span>'; hint.firstChild.textContent = msg; }
-  function clearPads() {
-    PAD_KEYS.forEach(function (k) { pads[k].el.classList.remove("is-playing"); pads[k].bar.style.width = "0"; });
-  }
+  function clearPads() { PAD_KEYS.forEach(function (k) { pads[k].el.classList.remove("is-playing"); pads[k].bar.style.width = "0"; }); }
   function soundOn() { return !!ctx && ctx.state === "running"; }
 
-  function stopAll() {
+  function stopAudio() {
     if (source) { var s = source; source = null; try { s.stop(); } catch (e) { /* already stopped */ } }
     cancelAnimationFrame(raf);
     clearTimeout(remoteTimer);
@@ -227,7 +279,7 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
       if (state.index + 1 < state.queue.length) {
         state = { pad: state.pad, queue: state.queue, index: state.index + 1, startedAt: 0 };
         playCurrent();
-      } else { stopAll(); }
+      } else { stopAudio(); }
     };
     source = src;
     state = { pad: state.pad, queue: state.queue, index: state.index, startedAt: ctx.currentTime };
@@ -239,7 +291,7 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
     var resumed = ctx.state === "running" ? Promise.resolve() : ctx.resume();
     resumed.then(function () { return ready; }).then(function () {
       if (ctx.state !== "running") throw new Error("locked");
-      stopAll();
+      stopAudio();
       hint.innerHTML = STOP_HINT;
       state = { pad: padKey, queue: SEQUENCES[padKey].slice(), index: 0, startedAt: 0 };
       pads[padKey].el.classList.add("is-playing");
@@ -247,40 +299,264 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
       raf = requestAnimationFrame(tick);
       if (fromRemote) send({ t: "playing", pad: padKey });
     }).catch(function () {
-      stopAll();
-      showError("Sound is blocked on this system. Click \"Turn on sound\", then try again.");
+      stopAudio();
+      showError("Sound is blocked on this computer. Click \"Start show on projector\" once, then try again.");
       renderStatus();
     });
   }
 
+  /* ---------- presenter: local photo + videos, kept on this computer ---------- */
+  var media = { photo: null, v1: null, v2: null, v3: null, v4: null };
+  var showing = 0;
+
+  function openStore() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("no-idb")); return; }
+      var r = indexedDB.open("khalsa-show", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("files"); };
+      r.onsuccess = function () { resolve(r.result); };
+      r.onerror = function () { reject(r.error); };
+    });
+  }
+  function storeWrite(key, value) {
+    return openStore().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("files", "readwrite");
+        if (value) tx.objectStore("files").put(value, key); else tx.objectStore("files").delete(key);
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    });
+  }
+  function storeReadAll() {
+    return openStore().then(function (db) {
+      return Promise.all(SLOT_KEYS.map(function (key) {
+        return new Promise(function (resolve) {
+          var req = db.transaction("files", "readonly").objectStore("files").get(key);
+          req.onsuccess = function () { resolve([key, req.result || null]); };
+          req.onerror = function () { resolve([key, null]); };
+        });
+      }));
+    });
+  }
+
+  function setSaveNote(text, warn) {
+    var n = $("save-note");
+    n.textContent = text;
+    n.classList.toggle("warn", !!warn);
+  }
+
+  function setSlot(key, blob, name, persist) {
+    var old = media[key];
+    if (old) URL.revokeObjectURL(old.url);
+    var next = {};
+    next[key] = blob ? { name: String(name || "file").slice(0, 80), url: URL.createObjectURL(blob) } : null;
+    media = Object.assign({}, media, next);
+    if (key === "v" + showing && !blob) backToPhoto(true);
+    renderSlots();
+    renderStagePhoto();
+    announceSoon();
+    if (!persist) return;
+    setSaveNote(blob ? "Saving on this computer for next time..." : "");
+    storeWrite(key, blob ? { name: name, blob: blob } : null)
+      .then(function () { if (blob) setSaveNote("Saved on this computer. They come back if you reload this page."); })
+      .catch(function () { setSaveNote("Couldn't keep this file for next time. It still works until you close this page.", true); });
+  }
+
+  function renderSlots() {
+    document.querySelectorAll(".slot").forEach(function (el) {
+      var item = media[el.dataset.slot];
+      el.classList.toggle("filled", !!item);
+      el.querySelector(".slot-name").textContent = item ? item.name : "Not picked";
+      el.querySelector("[data-remove]").hidden = !item;
+    });
+  }
+
+  function renderStagePhoto() {
+    if (media.photo) { stagePhoto.src = media.photo.url; stagePhoto.hidden = false; stageEmpty.hidden = true; }
+    else { stagePhoto.removeAttribute("src"); stagePhoto.hidden = true; stageEmpty.hidden = false; }
+  }
+
+  function placeFiles(files, targetKey) {
+    var list = Array.prototype.slice.call(files || []);
+    if (targetKey) {
+      var f = list[0];
+      if (!f) return;
+      var wantImage = targetKey === "photo";
+      if (wantImage ? !/^image\//.test(f.type) : !/^video\//.test(f.type)) {
+        setSaveNote(wantImage ? "That file isn't a photo." : "That file isn't a video.", true);
+        return;
+      }
+      setSlot(targetKey, f, f.name, true);
+      return;
+    }
+    var skipped = 0;
+    list.forEach(function (f) {
+      if (/^image\//.test(f.type)) { setSlot("photo", f, f.name, true); return; }
+      if (!/^video\//.test(f.type)) { skipped++; return; }
+      var free = VIDEO_KEYS.filter(function (k) { return !media[k]; })[0];
+      if (free) setSlot(free, f, f.name, true); else skipped++;
+    });
+    if (skipped) setSaveNote(skipped + " file(s) left out. Only 1 photo and 4 videos fit. Remove one to make room.", true);
+  }
+
+  function wireSetup() {
+    document.querySelectorAll(".slot").forEach(function (el) {
+      var key = el.dataset.slot;
+      el.querySelector("input[type=file]").addEventListener("change", function (e) { placeFiles(e.target.files, key); e.target.value = ""; });
+      el.querySelector("[data-remove]").addEventListener("click", function () { setSlot(key, null, null, true); });
+      el.addEventListener("dragover", function (e) { e.preventDefault(); e.stopPropagation(); el.classList.add("dragging"); });
+      el.addEventListener("dragleave", function () { el.classList.remove("dragging"); });
+      el.addEventListener("drop", function (e) { e.preventDefault(); e.stopPropagation(); el.classList.remove("dragging"); placeFiles(e.dataTransfer.files, key); });
+    });
+    var card = $("setup");
+    document.addEventListener("dragover", function (e) { e.preventDefault(); card.classList.add("dragging"); });
+    document.addEventListener("dragleave", function (e) { if (!e.relatedTarget) card.classList.remove("dragging"); });
+    document.addEventListener("drop", function (e) { e.preventDefault(); card.classList.remove("dragging"); placeFiles(e.dataTransfer.files, null); });
+    $("start-show").addEventListener("click", startShow);
+    storeReadAll().then(function (rows) {
+      rows.forEach(function (row) { if (row[1] && row[1].blob && !media[row[0]]) setSlot(row[0], row[1].blob, row[1].name, false); });
+      if (rows.some(function (r) { return r[1]; })) setSaveNote("Loaded the files you picked last time on this computer.");
+    }).catch(function () { /* nothing saved, fine */ });
+  }
+
+  /* ---------- presenter stage ---------- */
+  var barTimer = 0;
+  function enterStage(wantFullscreen) {
+    stage.hidden = false;
+    if (wantFullscreen && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(function () { /* stays in the window */ });
+    }
+    announceSoon();
+  }
+  function leaveStage() {
+    backToPhoto(true);
+    stage.hidden = true;
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    announceSoon();
+  }
+  function startShow() {
+    if (ctx) ctx.resume().catch(function () {});
+    enterStage(true);
+    hint.innerHTML = STOP_HINT;
+    renderStatus();
+  }
+
+  function playVideo(n, fromRemote) {
+    var item = media["v" + n];
+    if (!item) { if (fromRemote) send({ t: "note", text: "Video " + n + " isn't picked on the presenter." }); return; }
+    enterStage(false);
+    showing = n;
+    stageVideo.src = item.url;
+    stage.classList.add("is-video");
+    stageVideo.play().then(function () {
+      send({ t: "showing", video: n });
+    }).catch(function () {
+      backToPhoto(false);
+      showError("The video couldn't start. Click \"Start show on projector\" once on this computer, then try again.");
+      send({ t: "note", text: "The presenter blocked the video. Click \"Start show on projector\" there once." });
+    });
+  }
+
+  function backToPhoto(notify) {
+    var was = showing;
+    showing = 0;
+    stage.classList.remove("is-video");
+    stageVideo.pause();
+    stageVideo.removeAttribute("src");
+    stageVideo.load();
+    if (notify && was) send({ t: "showing", video: 0 });
+  }
+
+  function stopEverything() { stopAudio(); if (showing) backToPhoto(true); }
+
+  function wireStage() {
+    stageVideo.addEventListener("ended", function () { if (showing) backToPhoto(true); });
+    stageVideo.addEventListener("error", function () {
+      if (!showing) return;
+      var n = showing;
+      backToPhoto(true);
+      send({ t: "note", text: "Video " + n + " can't be played in this browser. Try an MP4 file." });
+    });
+    stage.addEventListener("mousemove", function () {
+      stage.classList.add("show-bar");
+      clearTimeout(barTimer);
+      barTimer = setTimeout(function () { stage.classList.remove("show-bar"); }, 2500);
+    });
+    $("stage-full").addEventListener("click", function () {
+      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+    });
+    $("stage-exit").addEventListener("click", leaveStage);
+  }
+
   /* ---------- relay (free ntfy.sh service, no account) ---------- */
-  var connected = false, peerSeen = false, peerSoundOn = false, sendError = "";
+  var connected = false, peerSeen = false, peerSoundOn = false, peerShow = false, sendError = "";
+  var peerVideos = [null, null, null, null], nowShowing = 0, announceTimer = 0;
 
   function send(msg) {
     if (!link.topic) return Promise.resolve();
-    var body = JSON.stringify({ t: msg.t, pad: msg.pad || null, soundOn: msg.soundOn === true, from: MY_ID });
+    var body = JSON.stringify(Object.assign({}, msg, { from: MY_ID }));
     return fetch(RELAY + link.topic, { method: "POST", body: body }).then(function (r) {
       if (!r.ok) throw new Error(r.status === 429 ? "limit" : "http");
       if (sendError) { sendError = ""; renderStatus(); }
     }).catch(function (e) {
       sendError = e && e.message === "limit"
         ? "The free relay is busy or its daily limit is reached. Wait a minute and try again."
-        : "That press didn't reach the other system. Check the internet and try again.";
+        : "That didn't reach the other system. Check the internet and try again.";
       renderStatus();
     });
+  }
+
+  function helloMessage() {
+    return {
+      t: "hello",
+      soundOn: soundOn(),
+      show: !stage.hidden,
+      video: showing,
+      videos: VIDEO_KEYS.map(function (k) { return media[k] ? media[k].name : null; })
+    };
+  }
+  function announceSoon() {
+    if (!isPresenter || !connected) return;
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(function () { send(helloMessage()); }, 400);
+  }
+
+  function validVideo(v) { return typeof v === "number" && v >= 0 && v <= 4 && Math.floor(v) === v; }
+
+  function onPresenterMessage(msg, pad) {
+    if (msg.t === "play" && pad) playLocal(pad, true);
+    else if (msg.t === "video" && validVideo(msg.video) && msg.video > 0) playVideo(msg.video, true);
+    else if (msg.t === "stop") stopEverything();
+    else if (msg.t === "ping") { peerSeen = true; send(helloMessage()); renderStatus(); }
+  }
+
+  function onControllerMessage(msg, pad) {
+    if (msg.t === "hello") {
+      peerSeen = true;
+      peerSoundOn = msg.soundOn === true;
+      peerShow = msg.show === true;
+      peerVideos = [0, 1, 2, 3].map(function (i) {
+        var v = Array.isArray(msg.videos) ? msg.videos[i] : null;
+        return typeof v === "string" ? v.slice(0, 80) : null;
+      });
+      if (validVideo(msg.video)) nowShowing = msg.video;
+      renderVideos();
+      renderStatus();
+    } else if (msg.t === "playing" && pad) {
+      peerSeen = true; peerSoundOn = true; showRemotePlaying(pad); renderStatus();
+    } else if (msg.t === "showing" && validVideo(msg.video)) {
+      nowShowing = msg.video; $("video-note").textContent = ""; renderVideos();
+    } else if (msg.t === "note" && typeof msg.text === "string") {
+      $("video-note").textContent = msg.text.slice(0, 160);
+    }
   }
 
   function onMessage(msg) {
     if (!msg || typeof msg !== "object" || msg.from === MY_ID) return;
     var pad = PAD_KEYS.indexOf(msg.pad) !== -1 ? msg.pad : null;
-    if (link.role === "play") {
-      if (msg.t === "play" && pad) playLocal(pad, true);
-      else if (msg.t === "stop") stopAll();
-      else if (msg.t === "ping") { peerSeen = true; send({ t: "hello", soundOn: soundOn() }); renderStatus(); }
-    } else if (link.role === "remote") {
-      if (msg.t === "hello") { peerSeen = true; peerSoundOn = msg.soundOn === true; renderStatus(); }
-      else if (msg.t === "playing" && pad) { peerSeen = true; peerSoundOn = true; showRemotePlaying(pad); renderStatus(); }
-    }
+    if (isPresenter) onPresenterMessage(msg, pad); else onControllerMessage(msg, pad);
   }
 
   function connectRelay() {
@@ -288,7 +564,7 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
     var es = new EventSource(RELAY + link.topic + "/sse");
     es.onopen = function () {
       connected = true;
-      send(link.role === "remote" ? { t: "ping" } : { t: "hello", soundOn: soundOn() });
+      send(isPresenter ? helloMessage() : { t: "ping" });
       renderStatus();
     };
     es.onerror = function () { connected = false; renderStatus(); };
@@ -305,72 +581,93 @@ kbd { font-family: var(--font-body); font-size: .8rem; padding: 1px 6px; border:
     clearPads();
     restingMeta();
     pads[padKey].el.classList.add("is-playing");
-    pads[padKey].meta.textContent = "Playing on the other system...";
+    pads[padKey].meta.textContent = "Playing on the projector...";
     remoteTimer = setTimeout(function () { clearPads(); restingMeta(); }, Math.max(1000, seqDuration(padKey) * 1000));
   }
 
-  /* ---------- status line ---------- */
-  function setStatus(kind, text, showEnable) {
-    statusBox.dataset.state = kind;
-    statusText.textContent = text;
-    enableBtn.hidden = !showEnable;
+  function renderVideos() {
+    document.querySelectorAll(".vbtn").forEach(function (btn) {
+      var n = Number(btn.dataset.video);
+      var name = peerVideos[n - 1];
+      btn.disabled = !name;
+      btn.querySelector(".vname").textContent = name || "Not picked yet";
+      btn.classList.toggle("is-playing", nowShowing === n);
+    });
+    var label = nowShowing ? "Video " + nowShowing + (peerVideos[nowShowing - 1] ? " - " + peerVideos[nowShowing - 1] : "") : "photo";
+    $("now-showing").textContent = "On the projector: " + label;
   }
 
+  /* ---------- status line ---------- */
+  function setStatus(kind, text) { statusBox.dataset.state = kind; statusText.textContent = text; }
+
   function renderStatus() {
-    if (link.role === "local") return;
-    if (!connected) { setStatus("warn", "Connecting to the other system... Check the internet if this stays.", link.role === "play" && !soundOn()); return; }
-    if (sendError) { setStatus("warn", sendError, link.role === "play" && !soundOn()); return; }
-    if (link.role === "play") {
-      if (!soundOn()) setStatus("warn", "Click \"Turn on sound\" once so the remote can play sound here.", true);
-      else setStatus("ok", "Ready. Sound plays here when the remote presses S, H or B.", false);
+    if (!link.topic) return;
+    if (!connected) { setStatus("warn", "Connecting to the other system... Check the internet if this stays."); return; }
+    if (sendError) { setStatus("warn", sendError); return; }
+    if (isPresenter) {
+      if (stage.hidden || !soundOn()) setStatus("warn", "Pick the photo and videos, then click \"Start show on projector\".");
+      else setStatus("ok", "Show is running. The controller can play sounds and videos.");
       return;
     }
-    if (!peerSeen) setStatus("warn", "Waiting for the player. Open the player link on the other system.", false);
-    else if (!peerSoundOn) setStatus("warn", "The player is open, but its sound is off. Click \"Turn on sound\" on that system.", false);
-    else setStatus("ok", "Connected. Your key presses play on the other system.", false);
+    if (!peerSeen) setStatus("warn", "Waiting for the presenter. Open the presenter link on the projector computer.");
+    else if (!peerSoundOn || !peerShow) setStatus("warn", "The presenter is open, but the show hasn't started. Click \"Start show on projector\" there.");
+    else setStatus("ok", "Connected. You control the projector from here.");
   }
 
   /* ---------- controls ---------- */
   function trigger(padKey) {
-    if (link.role === "remote") send({ t: "play", pad: padKey });
+    if (!isPresenter) send({ t: "play", pad: padKey });
     else playLocal(padKey, false);
   }
+  function triggerVideo(n) {
+    if (!isPresenter) { $("video-note").textContent = ""; send({ t: "video", video: n }); }
+    else playVideo(n, false);
+  }
   function triggerStop() {
-    if (link.role === "remote") { send({ t: "stop" }); clearTimeout(remoteTimer); clearPads(); restingMeta(); }
-    else stopAll();
+    if (!isPresenter) { send({ t: "stop" }); clearTimeout(remoteTimer); clearPads(); restingMeta(); }
+    else stopEverything();
   }
 
-  enableBtn.addEventListener("click", function () {
-    if (!ctx) return;
-    ctx.resume().then(function () { hint.innerHTML = STOP_HINT; renderStatus(); });
-  });
   if (ctx) {
-    ctx.onstatechange = function () {
-      if (link.role === "play" && connected) send({ t: "hello", soundOn: soundOn() });
-      renderStatus();
-    };
-    document.addEventListener("pointerdown", function () { if (ctx.state !== "running") ctx.resume().catch(function () {}); });
+    ctx.onstatechange = function () { announceSoon(); renderStatus(); };
+    document.addEventListener("pointerdown", function () { if (isPresenter && ctx.state !== "running") ctx.resume().catch(function () {}); });
   }
   PAD_KEYS.forEach(function (k) { pads[k].el.addEventListener("click", function () { trigger(k); }); });
-  document.getElementById("stop").addEventListener("click", triggerStop);
+  document.querySelectorAll(".vbtn").forEach(function (btn) {
+    btn.addEventListener("click", function () { triggerVideo(Number(btn.dataset.video)); });
+  });
+  $("stop").addEventListener("click", triggerStop);
   document.addEventListener("keydown", function (e) {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (ctx && ctx.state !== "running" && link.role !== "remote") ctx.resume().catch(function () {});
     var key = e.key.toLowerCase();
     if (PAD_KEYS.indexOf(key) !== -1) { e.preventDefault(); trigger(key); }
+    else if (/^[1-4]$/.test(key)) { e.preventDefault(); triggerVideo(Number(key)); }
     else if (key === "escape" || key === " ") { e.preventDefault(); triggerStop(); }
   });
   window.addEventListener("hashchange", function () { location.reload(); });
 
   /* ---------- start ---------- */
-  if (link.role !== "local") {
-    roleBadge.hidden = false;
-    roleBadge.dataset.role = link.role === "remote" ? "remote" : "player";
-    roleBadge.textContent = link.role === "remote" ? "Remote control" : "Player - plays the sound";
-    lede.textContent = link.role === "remote"
-      ? "Press S, H or B here. The sound plays on the other system."
-      : "Keep this page open. Sound plays here when the remote presses a key.";
+  var role = $("role"), lede = $("lede");
+  if (link.topic) {
+    role.hidden = false;
+    role.dataset.role = link.role;
+    role.textContent = isPresenter ? "Presenter - the projector computer" : "Controller";
     statusBox.hidden = false;
+  }
+  if (isPresenter) {
+    lede.textContent = link.topic
+      ? "Set up the photo and videos, then start the show. The controller plays sounds and videos here."
+      : "Set up the photo and videos, then start the show. Keys: S, H, B for sounds, 1 to 4 for videos.";
+    $("setup").hidden = false;
+    $("stop-label").textContent = "Stop sound and video";
+    wireSetup();
+    wireStage();
+    renderStagePhoto();
+  } else {
+    lede.textContent = "Tap a video or sound. It plays on the projector. Keys: 1 to 4 for videos, S, H, B for sounds.";
+    $("videos").hidden = false;
+    $("stop-label").textContent = "Stop - back to photo";
+    renderVideos();
   }
   restingMeta();
   renderStatus();
